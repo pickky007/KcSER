@@ -25,6 +25,7 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@tailwindcss/postcss": "^4.1.11",
     "postcss": "^8.5.6",
+    "react-router": "^7.6.3",
     "tailwindcss": "^4.1.11"
   },
   "devDependencies": {
