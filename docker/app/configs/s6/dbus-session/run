@@ -1,0 +1,10 @@
+#!/command/execlineb -P
+
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S DBUS_ADDRESS_PATH
+
+s6-setuidgid ${CONTAINER_USER}
+redirfd -w 1 ${DBUS_ADDRESS_PATH}
+dbus-daemon --session --nofork --print-address

@@ -1,0 +1,19 @@
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S CONTAINER_PASS
+importas -S WAYPIPE_CLIENT_HOST
+
+define HOME /home/${CONTAINER_USER}
+export HOME ${HOME}
+
+s6-setuidgid ${CONTAINER_USER}
+foreground {
+  if {
+    test ! -f ${HOME}/.ssh/id_ed25519
+  }
+  foreground {
+    ssh-keygen -t ed25519 -f ${HOME}/.ssh/id_ed25519 -N ""
+  }
+  sshpass -p ${CONTAINER_PASS} ssh-copy-id -i ${HOME}/.ssh/id_ed25519.pub -o StrictHostKeyChecking=no ${CONTAINER_USER}@${WAYPIPE_CLIENT_HOST}
+}

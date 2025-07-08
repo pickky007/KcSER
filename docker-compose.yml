@@ -1,0 +1,51 @@
+name: ${APP_NAME:-dtools-poc}
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/dev.Dockerfile
+      args:
+        - UID=${HOST_UID}
+        - GID=${HOST_GID}
+        - USER=${CONTAINER_USER}
+    volumes:
+      - .:/home/${CONTAINER_USER}/app
+      - /home/${CONTAINER_USER}/app/node_modules
+    environment:
+      - CONTAINER_USER=${CONTAINER_USER}
+      - CONTAINER_PASS=${CONTAINER_PASS}
+      - ELECTRON_OZONE_PLATFORM_HINT=wayland
+      - DBUS_ADDRESS_PATH=${DBUS_ADDRESS_PATH}
+      - WAYPIPE_DISPLAY=${WAYPIPE_DISPLAY}
+      - WAYPIPE_RUNTIME_DIR=/run/user/${HOST_UID}
+      - WAYPIPE_CLIENT_HOST=${WAYPIPE_CLIENT_HOST:-waypipe}
+      - WAYPIPE_CLIENT_SOCKET=${WAYPIPE_CLIENT_SOCKET}
+      - WAYPIPE_SERVER_SOCKET=${WAYPIPE_SERVER_SOCKET}
+    networks:
+      - waypipe-net
+    depends_on:
+      waypipe:
+        condition: service_healthy
+
+  waypipe:
+    build:
+      context: docker/waypipe
+      dockerfile: Dockerfile
+      args:
+        - UID=${HOST_UID}
+        - GID=${HOST_GID}
+        - USER=${CONTAINER_USER}
+        - PASS=${CONTAINER_PASS}
+    volumes:
+      - /run/user/${HOST_UID}/wayland-0:/run/user/${HOST_UID}/wayland-0
+    environment:
+      - CONTAINER_USER=${CONTAINER_USER}
+      - WAYLAND_DISPLAY=wayland-0
+      - WAYPIPE_CLIENT_SOCKET=${WAYPIPE_CLIENT_SOCKET}
+    networks:
+      - waypipe-net
+
+networks:
+  waypipe-net:
+    driver: bridge

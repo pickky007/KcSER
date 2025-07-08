@@ -1,0 +1,35 @@
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S DBUS_ADDRESS_PATH
+importas -S ELECTRON_OZONE_PLATFORM_HINT
+importas -S WAYPIPE_DISPLAY
+importas -S WAYPIPE_RUNTIME_DIR
+
+define HOME /home/${CONTAINER_USER}
+
+foreground {
+  ifelse {
+    test -f ${HOME}/.bashrc.bak
+  } {
+    cp ${HOME}/.bashrc.bak ${HOME}/.bashrc
+  }
+  cp ${HOME}/.bashrc ${HOME}/.bashrc.bak
+}
+pipeline {
+  foreground {
+    echo "\nexport ELECTRON_OZONE_PLATFORM_HINT=${ELECTRON_OZONE_PLATFORM_HINT}"
+  }
+  foreground {
+    backtick -E ADDRESS {
+      cat ${DBUS_ADDRESS_PATH}
+    }
+    echo "\nexport DBUS_SESSION_BUS_ADDRESS=${ADDRESS}"
+  }
+  foreground {
+    echo "\nexport XDG_RUNTIME_DIR=${WAYPIPE_RUNTIME_DIR}"
+  }
+  echo "export WAYLAND_DISPLAY=${WAYPIPE_DISPLAY}"
+}
+redirfd -a 1 ${HOME}/.bashrc
+cat

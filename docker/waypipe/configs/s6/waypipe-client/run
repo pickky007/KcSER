@@ -1,0 +1,15 @@
+#!/command/execlineb -P
+
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S WAYPIPE_CLIENT_SOCKET
+
+s6-setuidgid ${CONTAINER_USER}
+foreground {
+  if {
+    test -S ${WAYPIPE_CLIENT_SOCKET}
+  }
+  rm -f ${WAYPIPE_CLIENT_SOCKET}
+}
+waypipe -s ${WAYPIPE_CLIENT_SOCKET} client

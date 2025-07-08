@@ -1,0 +1,33 @@
+#!/command/execlineb -P
+
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S WAYPIPE_DISPLAY
+importas -S WAYPIPE_RUNTIME_DIR
+importas -S WAYPIPE_SERVER_SOCKET
+
+export XDG_RUNTIME_DIR ${WAYPIPE_RUNTIME_DIR}
+
+foreground {
+  if {
+    test ! -d ${WAYPIPE_RUNTIME_DIR}
+  }
+  foreground {
+    mkdir -p ${WAYPIPE_RUNTIME_DIR}
+  }
+  foreground {
+    chown -R ${CONTAINER_USER}:${CONTAINER_USER} ${WAYPIPE_RUNTIME_DIR}
+  }
+  foreground {
+    chmod 700 ${WAYPIPE_RUNTIME_DIR}
+  }
+}
+s6-setuidgid ${CONTAINER_USER}
+foreground {
+  if {
+    test -S ${WAYPIPE_RUNTIME_DIR}/${WAYPIPE_DISPLAY}
+  }
+  rm -f ${WAYPIPE_RUNTIME_DIR}/${WAYPIPE_DISPLAY}
+}
+waypipe -s ${WAYPIPE_SERVER_SOCKET} --display ${WAYPIPE_DISPLAY} server -- sleep infinity

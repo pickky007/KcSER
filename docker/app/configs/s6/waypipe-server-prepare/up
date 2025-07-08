@@ -1,0 +1,15 @@
+with-contenv
+
+importas -S CONTAINER_USER
+importas -S WAYPIPE_CLIENT_HOST
+importas -S WAYPIPE_CLIENT_SOCKET
+importas -S WAYPIPE_SERVER_SOCKET
+
+s6-setuidgid ${CONTAINER_USER}
+foreground {
+  if {
+    test -S ${WAYPIPE_SERVER_SOCKET}
+  }
+  rm -f ${WAYPIPE_SERVER_SOCKET}
+}
+ssh -fN -L ${WAYPIPE_SERVER_SOCKET}:${WAYPIPE_CLIENT_SOCKET} ${CONTAINER_USER}@${WAYPIPE_CLIENT_HOST}
