@@ -7,7 +7,7 @@ interface SidebarProps {
   diagrams: { id: string; name: string }[]
   selectedId: string
   onSelect: (id: string) => void
-  onAddDiagram: () => void
+  onAddDiagram: (name: string) => void
   projectName?: string
 }
 
@@ -22,6 +22,11 @@ export function Sidebar({
   const [isModalOpen, setIsModalOpen] = useState(false)
   const handleNewDiagram = () => {
     setIsModalOpen(true)
+  }
+
+  const handleModalSubmit = (diagramData: { name: string }): void => {
+    onAddDiagram(diagramData.name)
+    setIsModalOpen(false)
   }
 
   return (
@@ -67,7 +72,7 @@ export function Sidebar({
       <CreateDiagramModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSubmit={onAddDiagram}
+        onSubmit={handleModalSubmit}
       />
     </div>
   )

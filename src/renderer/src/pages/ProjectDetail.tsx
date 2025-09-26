@@ -19,21 +19,26 @@ function ProjectDetail(): React.JSX.Element {
     project?.diagramData || { diagrams: [], connections: [] }
   )
 
-  const handleAddDiagram = () => {
+  const handleAddDiagram = async (name: string): Promise<void> => {
     const newDiagram: Diagram = {
       id: crypto.randomUUID(),
-      name: `name`,
+      name: name,
       entities: [],
       relationships: [],
       attributes: []
     }
 
-    setSaveDiagramData((prev) => ({
-      ...prev,
-      diagrams: [...prev.diagrams, newDiagram],
-      connections: [...prev.connections]
-    }))
+    const updatedDiagramData: SavedDiagramData = {
+      diagrams: [...SavedDiagramData.diagrams, newDiagram]
+    }
 
+    // Save the updated project data
+    await window.electron.ipcRenderer.invoke('save-project', {
+      ...project,
+      diagramData: updatedDiagramData
+    })
+
+    setSaveDiagramData(updatedDiagramData)
     setSelectedDiagramId(newDiagram.id)
   }
 
