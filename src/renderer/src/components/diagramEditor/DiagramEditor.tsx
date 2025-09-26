@@ -208,12 +208,52 @@ export default function DiagramEditor({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return
       }
-      handleKeyPress(e)
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+
+        // Check if a shape is selected
+        if (selectedComponent && trRef.current) {
+          // Delete the shape
+          deleteShape(selectedComponent.id)
+
+          // Delete all connections associated with this shape
+          if (layerRef.current) {
+            const lines = layerRef.current.find('Line')
+            lines.forEach((line) => {
+              if (line instanceof Konva.Line) {
+                const startObj = line.getAttr('startObject')
+                const endObj = line.getAttr('endObject')
+                if (
+                  startObj?.getAttr('componentId') === selectedComponent.id ||
+                  endObj?.getAttr('componentId') === selectedComponent.id
+                ) {
+                  line.destroy()
+                }
+              }
+            })
+            layerRef.current.draw()
+          }
+
+          setSelectedComponent(null)
+          if (trRef.current) {
+            trRef.current.nodes([])
+          }
+        }
+      }
+
+      if (e.key === 'Escape') {
+        setSelectedComponent(null)
+        if (trRef.current) {
+          trRef.current.nodes([])
+          layerRef.current?.draw()
+        }
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyPress])
+  }, [selectedComponent, deleteShape, trRef, layerRef])
 
   // ===== Event Handlers =====
 
