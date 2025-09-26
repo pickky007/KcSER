@@ -28,7 +28,26 @@ export function useFileOperations({
   connections,
   selectedDiagramId,
   shapes
-}: UseFileOperationsProps) {
+}: UseFileOperationsProps): {
+  saveToJSON: () => void
+  loadFromJSON: () => Promise<SavedDiagramData | null>
+  generateSQL: (options?: {
+    databaseType?: 'mysql' | 'postgresql' | 'sqlite'
+    includeComments?: boolean
+    includeConstraints?: boolean
+  }) => void
+  exportToPNG: (stage: Konva.Stage, filename?: string) => void
+  exportToSVG: (stage: Konva.Stage, filename?: string) => void
+  exportTemplate: () => void
+  importTemplate: () => Promise<SavedDiagramData | null>
+  extractDataFromShapes: (shapes: Konva.Group[]) => {
+    entities: Entity[]
+    relationships: Relationship[]
+    attributes: Attribute[]
+  }
+  extractConnectionsFromCanvas: (shapes: Konva.Group[]) => Connection[]
+  saveProject: () => boolean
+} {
   // ===== Save Operations =====
   const saveToJSON = useCallback(() => {
     try {
@@ -49,13 +68,13 @@ export function useFileOperations({
         ...currentDiagram,
         entities,
         relationships,
-        attributes
+        attributes,
+        connections: currentConnections // Add connections to diagram
       }
 
       // สร้างข้อมูลสำหรับบันทึก
       const dataToSave: SavedDiagramData = {
-        diagrams: diagrams.map((d) => (d.id === selectedDiagramId ? updatedDiagram : d)),
-        connections: currentConnections
+        diagrams: diagrams.map((d) => (d.id === selectedDiagramId ? updatedDiagram : d))
       }
 
       // สร้างไฟล์และดาวน์โหลด
@@ -288,7 +307,7 @@ export function useFileOperations({
 
   const validateDiagramData = (data: SavedDiagramData): boolean => {
     if (!data || typeof data !== 'object') return false
-    if (!Array.isArray(data.diagrams) || !Array.isArray(data.connections)) return false
+    if (!Array.isArray(data.diagrams)) return false
 
     // ตรวจสอบโครงสร้าง diagrams
     return data.diagrams.every(
@@ -297,7 +316,8 @@ export function useFileOperations({
         diagram.name &&
         Array.isArray(diagram.entities) &&
         Array.isArray(diagram.relationships) &&
-        Array.isArray(diagram.attributes)
+        Array.isArray(diagram.attributes) &&
+        Array.isArray(diagram.connections)
     )
   }
 
@@ -356,6 +376,68 @@ export function useFileOperations({
     return loadFromJSON()
   }, [loadFromJSON])
 
+  // ===== Save Full Project Data =====
+  const saveProject = useCallback(() => {
+    try {
+      // Build complete project data structure
+      const projectData = {
+        version: '1.0',
+        lastModified: new Date().toISOString(),
+        diagrams: diagrams.map((diagram) => {
+          // Extract current data for this diagram
+          const { entities, relationships, attributes } = extractDataFromShapes(
+            shapes.filter((shape) => shape.getAttr('diagramId') === diagram.id)
+          )
+
+          // Extract connections for this diagram
+          const diagramConnections = extractConnectionsFromCanvas(shapes)
+            .filter((conn) => {
+              const startShape = shapes.find((s) => s.getAttr('componentId') === conn.startObjectId)
+              const endShape = shapes.find((s) => s.getAttr('componentId') === conn.endObjectId)
+              return (
+                startShape?.getAttr('diagramId') === diagram.id ||
+                endShape?.getAttr('diagramId') === diagram.id
+              )
+            })
+            .map((conn) => ({
+              ...conn,
+              points: conn.points,
+              startAnchor: conn.startAnchor,
+              endAnchor: conn.endAnchor,
+              stroke: conn.stroke || 'black'
+            }))
+
+          return {
+            ...diagram,
+            entities,
+            relationships,
+            attributes,
+            connections: diagramConnections
+          }
+        })
+      }
+
+      // Save to file
+      const blob = new Blob([JSON.stringify(projectData, null, 2)], {
+        type: 'application/json'
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `er-project-${getCurrentDate()}.json`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      console.log('✅ Project saved successfully')
+      return true
+    } catch (error) {
+      console.error('❌ Error saving project:', error)
+      return false
+    }
+  }, [diagrams, shapes, extractDataFromShapes, extractConnectionsFromCanvas])
+
   return {
     saveToJSON,
     loadFromJSON,
@@ -365,6 +447,7 @@ export function useFileOperations({
     exportTemplate,
     importTemplate,
     extractDataFromShapes,
-    extractConnectionsFromCanvas
+    extractConnectionsFromCanvas,
+    saveProject
   }
 }

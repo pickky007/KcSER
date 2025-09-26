@@ -347,9 +347,14 @@ export default function DiagramEditor({
         }}
         onLoad={loadFromJSON}
         onTransform={() => {
-          //   if (validateDiagram()) {
-          //     generateSQL()
-          //   }
+          if (validateDiagram()) {
+            generateSQL()
+          }
+        }}
+        onSaveProject={() => {
+          if (validateDiagram()) {
+            saveProject()
+          }
         }}
       />
 

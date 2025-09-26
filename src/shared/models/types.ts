@@ -56,6 +56,7 @@ export interface Diagram {
   entities: Entity[]
   relationships: Relationship[]
   attributes: Attribute[]
+  connections: Connection[] // Add this line to nest connections in diagram
 }
 
 // Connection interface for saved connections
@@ -72,7 +73,9 @@ export interface Connection {
 // Saved diagram data interface
 export interface SavedDiagramData {
   diagrams: Diagram[]
-  connections: Connection[]
+  version?: string
+  lastModified?: string
+  // connections removed from top level since they're now nested in diagrams
 }
 
 // Type guard functions
