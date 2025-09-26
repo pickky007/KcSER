@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, JSX } from 'react'
+import { useState, useEffect, useRef, useCallback, JSX } from 'react'
 import Konva from 'konva'
 
 import { debounce } from 'lodash'
@@ -57,7 +57,7 @@ export default function DiagramEditor({
   // ===== Event Handlers =====
   const handleAnchorClick = (shape: Konva.Group, anchorPos: { x: number; y: number }): void => {
     if (isDrawingLine) {
-      finishConnection(shape, anchorPos)
+      finishConnection(anchorPos.x, anchorPos.y)
     } else {
       startConnection(shape, anchorPos)
     }
@@ -76,7 +76,10 @@ export default function DiagramEditor({
   } = useKonvaStage({
     containerRef,
     selectedComponent,
-    setSelectedComponent
+    setSelectedComponent,
+    onShapeDragMove: (shape) => {
+      updateConnectionPositions(shape)
+    }
   })
 
   const {
@@ -104,7 +107,8 @@ export default function DiagramEditor({
     finishConnection,
     updateConnectionPreview,
     cancelConnection,
-    loadConnectionsToCanvas
+    loadConnectionsToCanvas,
+    updateConnections: updateConnectionPositions
   } = useConnectionManagement({
     layerRef,
     shapes,
@@ -135,7 +139,12 @@ export default function DiagramEditor({
 
     const handleMouseUp = () => {
       if (isDrawingLine) {
-        cancelConnection()
+        const pos = stageRef.current?.getPointerPosition()
+        if (!pos) {
+          cancelConnection()
+          return
+        }
+        finishConnection(pos.x, pos.y)
       }
     }
 
@@ -146,12 +155,24 @@ export default function DiagramEditor({
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
     }
-  }, [isDrawingLine, updateConnectionPreview, cancelConnection])
+  }, [isDrawingLine, updateConnectionPreview, cancelConnection, finishConnection, stageRef])
 
-  // Initialize stage เมื่อ component mount
+  // Initialize stage และ event listeners
   useEffect(() => {
     initializeStage()
-  }, [initializeStage])
+
+    // Add shape drag move listener
+    const handleShapeDragMove = (e: CustomEvent) => {
+      if (e.detail && e.detail.shape) {
+        updateConnectionPositions(e.detail.shape)
+      }
+    }
+    window.addEventListener('shapeDragMove', handleShapeDragMove as EventListener)
+
+    return () => {
+      window.removeEventListener('shapeDragMove', handleShapeDragMove as EventListener)
+    }
+  }, [initializeStage, updateConnectionPositions])
 
   // Load initial diagram data
   useEffect(() => {
@@ -261,21 +282,14 @@ export default function DiagramEditor({
     }
   }
 
-  //   // ===== Validation =====
-  //   const validateDiagram = (): boolean => {
-  //     const validator = new Diagraa(shapes, connections)
-  //     const errors = validator.validate()
-
-  //     if (errors.length > 0) {
-  //       console.warn('Diagram validation errors:', errors)
-  //       // แสดง warning ให้ user ทราบ (อาจใช้ toast notification)
-  //       return false
-  //     }
-
-  //     return true
-  //   }
-
-  // ===== Render =====
+  // ===== Validation =====
+  const validateDiagram = (): boolean => {
+    if (shapes.length === 0) {
+      console.warn('Diagram validation error: No shapes found')
+      return false
+    }
+    return true
+  } // ===== Render =====
   return (
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar สำหรับ shapes และ diagram controls */}

@@ -32,7 +32,8 @@ export function useShapeManagement({
   trRef,
   selectedComponent,
   setSelectedComponent,
-  scale
+  scale,
+  onAnchorClick
 }: UseShapeManagementProps) {
   // ===== State =====
   const [shapes, setShapes] = useState<Konva.Group[]>([])
@@ -106,6 +107,11 @@ export function useShapeManagement({
       // Drag events
       const handleDragMove = () => {
         updateAnchorPositions(shapeGroup)
+        // Notify parent about shape movement for connection updates
+        if (onAnchorClick) {
+          const event = new CustomEvent('shapeDragMove', { detail: { shape: shapeGroup } })
+          window.dispatchEvent(event)
+        }
       }
 
       const handleDragEnd = () => {
