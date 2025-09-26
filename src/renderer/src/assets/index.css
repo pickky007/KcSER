@@ -10,7 +10,7 @@
     @apply h-full;
     @apply select-none;
     @apply bg-transparent;
-    @apply font-mono text-white antialiased;
+    @apply font-mono antialiased;
     @apply overflow-hidden;
   }
 }

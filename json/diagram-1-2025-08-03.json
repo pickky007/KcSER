@@ -1,0 +1,82 @@
+{
+  "diagrams": [
+    {
+      "id": "1",
+      "name": "Main Diagram",
+      "entities": [
+        {
+          "id": "rectangle-1754229905809",
+          "name": "Entity",
+          "x": 226.859375,
+          "y": 292,
+          "width": 0,
+          "height": 0,
+          "type": "entity",
+          "shape": "rectangle",
+          "attributes": []
+        }
+      ],
+      "relationships": [
+        {
+          "id": "diamond-1754229903498",
+          "name": "Relationship",
+          "x": 291.859375,
+          "y": 504,
+          "width": 0,
+          "height": 0,
+          "type": "relationship",
+          "shape": "diamond",
+          "connectedEntities": []
+        }
+      ],
+      "attributes": [
+        {
+          "id": "oval-1754229899181",
+          "name": "Attribute",
+          "x": 235.65625,
+          "y": 105,
+          "width": 0,
+          "height": 0,
+          "type": "attribute",
+          "shape": "oval",
+          "dataType": "String",
+          "isPrimaryKey": false,
+          "isMultiValue": false,
+          "isDerived": false,
+          "parentEntityId": "rectangle-1754229905809"
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Secondary Diagram",
+      "entities": [],
+      "relationships": [],
+      "attributes": []
+    }
+  ],
+  "connections": [
+    {
+      "id": "connection-1754230394455-0.5022299816664781",
+      "startObjectId": "oval-1754229899181",
+      "endObjectId": "rectangle-1754229905809",
+      "startAnchor": {
+        "name": "bottom",
+        "x": 285.65625,
+        "y": 166
+      },
+      "endAnchor": {
+        "name": "top",
+        "x": 286.859375,
+        "y": 291
+      },
+      "points": [
+        285.65625,
+        166,
+        286.859375,
+        291
+      ],
+      "stroke": "blue"
+    }
+  ]
+}
