@@ -1,6 +1,6 @@
 import { ProjectCard } from '@/components/ProjectCard'
 import { ActionButton } from '@renderer/components/ActionButton'
-import { JSX, useState } from 'react'
+import { JSX, useState, useEffect } from 'react'
 import { Project } from '@shared/models/project'
 import { Link } from 'react-router'
 
@@ -95,169 +95,151 @@ function CreateProjectModal({
 
 function ProjectList(): React.JSX.Element {
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [projects, setProjects] = useState<Project[]>([])
 
-  const [projects, setProjects] = useState<Project[]>([
-    {
-      id: 1,
-      project_name: 'Course Management System',
-      description: 'An online course management system for universities',
-      createdAt: '2025-02-01T09:00:00',
-      updatedAt: '2025-07-01T18:30:00',
-      diagramData: {
-        diagrams: [
-          {
-            id: '1',
-            name: 'Main Diagram',
-            entities: [
-              {
-                id: 'entity-1',
-                type: 'entity' as const,
-                name: 'Student',
-                shape: 'rectangle' as const,
-                x: 300,
-                y: 200,
-                width: 120,
-                height: 70,
-                attributes: [],
-                primaryKey: undefined
-              },
-              {
-                id: 'entity-2',
-                type: 'entity' as const,
-                name: 'Course',
-                shape: 'rectangle' as const,
-                x: 600,
-                y: 200,
-                width: 120,
-                height: 70,
-                attributes: [],
-                primaryKey: undefined
-              }
-            ],
-            relationships: [
-              {
-                id: 'rel-1',
-                type: 'relationship' as const,
-                name: 'Enrolls',
-                shape: 'diamond' as const,
-                x: 450,
-                y: 200,
-                width: 140,
-                height: 100,
-                connectedEntities: ['entity-1', 'entity-2'],
-                cardinality: 'M:N'
-              }
-            ],
-            attributes: [
-              {
-                id: 'attr-1',
-                type: 'attribute' as const,
-                name: 'student_id',
-                shape: 'oval' as const,
-                x: 200,
-                y: 150,
-                width: 100,
-                height: 60,
-                dataType: 'INT',
-                isPrimaryKey: true,
-                isMultiValue: false,
-                isDerived: false,
-                parentEntityId: 'entity-1'
-              }
-            ]
-          },
-          {
-            id: '2',
-            name: 'Empty Diagram',
-            entities: [],
-            relationships: [],
-            attributes: []
-          }
-        ],
-        connections: [
-          {
-            id: 'conn-1',
-            startObjectId: 'entity-1',
-            endObjectId: 'rel-1',
-            startAnchor: { name: 'right', x: 420, y: 235 },
-            endAnchor: { name: 'left', x: 450, y: 250 },
-            points: [420, 235, 450, 250],
-            stroke: 'black'
-          },
-          {
-            id: 'conn-2',
-            startObjectId: 'rel-1',
-            endObjectId: 'entity-2',
-            startAnchor: { name: 'right', x: 590, y: 250 },
-            endAnchor: { name: 'left', x: 600, y: 235 },
-            points: [590, 250, 600, 235],
-            stroke: 'black'
-          }
-        ]
-      }
-    },
-
-    {
-      id: 2,
-      project_name: 'Library Management System',
-      description: 'A comprehensive library management system',
-      createdAt: '2025-01-15T10:00:00',
-      updatedAt: '2025-06-20T16:45:00',
-      diagramData: {
-        diagrams: [
-          {
-            id: '1',
-            name: 'Just Books',
-            entities: [
-              {
-                id: 'entity-lib-1',
-                type: 'entity' as const,
-                name: 'Book',
-                shape: 'rectangle' as const,
-                x: 400,
-                y: 300,
-                width: 120,
-                height: 70,
-                attributes: [],
-                primaryKey: undefined
-              }
-            ],
-            relationships: [],
-            attributes: []
-          }
-        ],
-        connections: []
+  useEffect(() => {
+    const loadProjects = async (): Promise<void> => {
+      try {
+        const response = await window.electron.ipcRenderer.invoke('load-projects')
+        setProjects(response)
+      } catch (error) {
+        console.error('Failed to load projects:', error)
       }
     }
-  ])
+    loadProjects()
+  }, [setProjects])
 
   const handleNewProject = (): void => {
     setIsModalOpen(true)
   }
 
-  const handleCreateProject = (projectData: {
+  const handleCreateProject = async (projectData: {
     name: string
     description: string
     owner: string
-  }) => {
+  }): Promise<void> => {
     const now = new Date().toISOString()
-    const newId = Math.max(...projects.map((p) => p.id)) + 1
-
     const newProject: Project = {
-      id: newId,
+      id: Math.floor(Math.random() * 1000000),
       project_name: projectData.name,
       description: projectData.description,
       createdAt: now,
       updatedAt: now,
       diagramData: {
-        diagrams: [],
-        connections: []
+        diagrams: []
       }
     }
 
-    setProjects((prevProjects) => [...prevProjects, newProject])
+    try {
+      const savedProject = await window.electron.ipcRenderer.invoke('save-project', newProject)
+      setProjects((prev) => {
+        const existingIndex = prev.findIndex((p) => p.id === savedProject.id)
+        if (existingIndex !== -1) {
+          // Update existing project
+          const updated = [...prev]
+          updated[existingIndex] = savedProject
+          return updated
+        } else {
+          // Add new project
+          return [...prev, savedProject]
+        }
+      })
+    } catch (error) {
+      console.error('Failed to save project:', error)
+    }
   }
-
+  //   diagrams: [
+  //     {
+  //       id: '1',
+  //       name: 'Main Diagram',
+  //       entities: [
+  //         {
+  //           id: 'entity-1',
+  //           type: 'entity' as const,
+  //           name: 'Student',
+  //           shape: 'rectangle' as const,
+  //           x: 300,
+  //           y: 200,
+  //           width: 120,
+  //           height: 70,
+  //           attributes: [],
+  //           primaryKey: undefined
+  //         },
+  //         {
+  //           id: 'entity-2',
+  //           type: 'entity' as const,
+  //           name: 'Course',
+  //           shape: 'rectangle' as const,
+  //           x: 600,
+  //           y: 200,
+  //           width: 120,
+  //           height: 70,
+  //           attributes: [],
+  //           primaryKey: undefined
+  //         }
+  //       ],
+  //       relationships: [
+  //         {
+  //           id: 'rel-1',
+  //           type: 'relationship' as const,
+  //           name: 'Enrolls',
+  //           shape: 'diamond' as const,
+  //           x: 450,
+  //           y: 200,
+  //           width: 140,
+  //           height: 100,
+  //           connectedEntities: ['entity-1', 'entity-2'],
+  //           cardinality: 'M:N'
+  //         }
+  //       ],
+  //       attributes: [
+  //         {
+  //           id: 'attr-1',
+  //           type: 'attribute' as const,
+  //           name: 'student_id',
+  //           shape: 'oval' as const,
+  //           x: 200,
+  //           y: 150,
+  //           width: 100,
+  //           height: 60,
+  //           dataType: 'INT',
+  //           isPrimaryKey: true,
+  //           isMultiValue: false,
+  //           isDerived: false,
+  //           parentEntityId: 'entity-1'
+  //         }
+  //       ],
+  //       connections: [
+  //         {
+  //           id: 'conn-1',
+  //           startObjectId: 'entity-1',
+  //           endObjectId: 'rel-1',
+  //           startAnchor: { name: 'right', x: 420, y: 235 },
+  //           endAnchor: { name: 'left', x: 450, y: 250 },
+  //           points: [420, 235, 450, 250],
+  //           stroke: 'black'
+  //         },
+  //         {
+  //           id: 'conn-2',
+  //           startObjectId: 'rel-1',
+  //           endObjectId: 'entity-2',
+  //           startAnchor: { name: 'right', x: 590, y: 250 },
+  //           endAnchor: { name: 'left', x: 600, y: 235 },
+  //           points: [590, 250, 600, 235],
+  //           stroke: 'black'
+  //         }
+  //       ]
+  //     },
+  //     {
+  //       id: '2',
+  //       name: 'Empty Diagram',
+  //       entities: [],
+  //       relationships: [],
+  //       attributes: [],
+  //       connections: []
+  //     }
+  //   ]
+  // }
   return (
     <div className="p-6">
       <div className="mb-6 flex items-center justify-between">
@@ -272,7 +254,6 @@ function ProjectList(): React.JSX.Element {
         ))}
       </div>
 
-      {/* Modal */}
       <CreateProjectModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
