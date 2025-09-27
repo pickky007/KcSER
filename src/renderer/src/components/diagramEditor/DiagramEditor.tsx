@@ -1,4 +1,12 @@
-import { useState, useEffect, useRef, useCallback, JSX } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  JSX,
+  forwardRef,
+  useImperativeHandle
+} from 'react'
 import Konva from 'konva'
 
 import { debounce } from 'lodash'
@@ -25,10 +33,15 @@ import { useConnectionManagement } from '@renderer/hooks/useConnectionManagement
 import { useFileOperations } from '@renderer/hooks/useFileOperations'
 import { ShapeComponent } from '../diagram/ShapeComponent'
 
+interface DiagramEditorRef {
+  saveProject: () => Promise<void>
+}
+
 interface DiagramEditorProps {
   diagram: Diagram
   connections: Connection[]
-  selectedDiagramId?: string
+  selectedProjectId: string | number // Project ที่ user เลือก
+  selectedDiagramId: string // Diagram ที่ user เลือก
 }
 
 /**
@@ -41,15 +54,19 @@ interface DiagramEditorProps {
  * - บันทึกและโหลด diagram
  * - แปลงเป็น SQL script
  */
-export default function DiagramEditor({
-  diagram,
-  connections: initialConnections,
-  selectedDiagramId: initialSelectedDiagramId
-}: DiagramEditorProps): JSX.Element {
+export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function DiagramEditor(
+  {
+    diagram,
+    connections: initialConnections,
+    selectedProjectId,
+    selectedDiagramId: initialSelectedDiagramId
+  },
+  ref
+): JSX.Element {
   // ===== State Management =====
   const [selectedComponent, setSelectedComponent] = useState<DiagramComponent | null>(null)
   const [diagrams, setDiagrams] = useState<Diagram[]>([])
-  const [selectedDiagramId, setSelectedDiagramId] = useState('1')
+  const [selectedDiagramId, setSelectedDiagramId] = useState(initialSelectedDiagramId)
 
   // ===== Refs for Konva =====
   const containerRef = useRef<HTMLDivElement>(null)
@@ -121,6 +138,227 @@ export default function DiagramEditor({
     selectedDiagramId,
     shapes
   })
+
+  // ===== Helper Functions =====
+
+  /**
+   * แปลง shapes เป็น entities, relationships, attributes
+   */
+  const convertShapesToDiagramData = () => {
+    const entities: Entity[] = []
+    const relationships: Relationship[] = []
+    const attributes: Attribute[] = []
+
+    console.log(shapes)
+
+    shapes.forEach((shape) => {
+      switch (shape.attrs.componentType) {
+        case 'entity':
+          entities.push({
+            id: shape.attrs.id,
+            name: shape.name || 'Unnamed Entity',
+            x: shape.x || 0,
+            y: shape.y || 0,
+            attributes: shape.attributes || [],
+            primaryKey: shape.primaryKey || '',
+            foreignKeys: shape.foreignKeys || []
+          } as Entity)
+          break
+
+        case 'relationship':
+          relationships.push({
+            id: shape.id,
+            name: shape.name || 'Unnamed Relationship',
+            x: shape.x || 0,
+            y: shape.y || 0,
+            entities: shape.connectedEntities || [],
+            cardinality: shape.cardinality || '1:1'
+          } as Relationship)
+          break
+
+        case 'attribute':
+          attributes.push({
+            id: shape.id,
+            name: shape.name || 'Unnamed Attribute',
+            x: shape.x || 0,
+            y: shape.y || 0,
+            dataType: shape.dataType || 'VARCHAR',
+            isPrimaryKey: shape.isPrimaryKey || false,
+            isRequired: shape.isRequired || false,
+            entityId: shape.entityId || ''
+          } as Attribute)
+          break
+      }
+    })
+
+    console.log(entities)
+
+    return { entities, relationships, attributes }
+  }
+
+  /**
+   * บันทึก diagram ที่แก้ไขไปใน project ที่เลือกไว้
+   */
+  const saveProject = async (): Promise<void> => {
+    try {
+      if (!selectedProjectId) {
+        console.error('No project selected')
+        return
+      }
+
+      if (!selectedDiagramId) {
+        console.error('No diagram selected')
+        return
+      }
+
+      // console.log(selectedProjectId) pass
+
+      // โหลด project ปัจจุบัน
+      // Define Project interface
+      interface Project {
+        id: string | number
+        name: string
+        diagramData?: {
+          diagrams: Diagram[]
+        }
+      }
+
+      // Define ElectronAPI interface
+      interface ElectronAPI {
+        loadProjects: () => Promise<Project[]>
+        saveProject: (project: Project) => Promise<Project>
+      }
+
+      console.log('Loading projects...')
+      let existingProjects: Project[]
+      try {
+        existingProjects = await window.electron.ipcRenderer.invoke('load-projects')
+        console.log('Loaded projects:', existingProjects)
+
+        if (!existingProjects || existingProjects.length === 0) {
+          throw new Error('No projects found')
+        }
+      } catch (err) {
+        console.error('Failed to load projects:', err)
+        throw new Error('Failed to load projects')
+      }
+
+      // Try to match project by both string and number ID
+      const projectIdToMatch =
+        typeof selectedProjectId === 'string' ? parseInt(selectedProjectId, 10) : selectedProjectId
+
+      const existingProject = existingProjects.find(
+        (p) => p.id === selectedProjectId || p.id === projectIdToMatch
+      )
+
+      if (!existingProject) {
+        throw new Error(`Selected project not found: ${selectedProjectId}`)
+      }
+
+      // แปลง shapes เป็น diagram data
+      const { entities, relationships, attributes } = convertShapesToDiagramData()
+
+      console.log(entities)
+      console.log(relationships)
+      console.log(attributes)
+      // สร้าง diagram object ที่อัพเดทแล้ว
+      const updatedDiagram: Diagram = {
+        id: selectedDiagramId,
+        name: diagrams.find((d) => d.id === selectedDiagramId)?.name || 'Main Diagram',
+        entities,
+        relationships,
+        attributes
+      }
+
+      // อัพเดท diagram ใน project (รักษา diagrams อื่นไว้)
+      const existingDiagrams = existingProject.diagramData?.diagrams || []
+      const updatedDiagrams = existingDiagrams.map((d: Diagram) =>
+        d.id === selectedDiagramId ? updatedDiagram : d
+      )
+
+      // ถ้าไม่เจอ diagram ที่ต้องการอัพเดท ให้เพิ่มใหม่
+      if (!updatedDiagrams.find((d: Diagram) => d.id === selectedDiagramId)) {
+        updatedDiagrams.push(updatedDiagram)
+      }
+
+      // อัพเดท project
+      const updatedProject = {
+        ...existingProject,
+        diagramData: {
+          diagrams: updatedDiagrams
+        }
+      }
+
+      // Sanitize and serialize project data before sending through IPC
+      let sanitizedProject
+      try {
+        // First try to convert all objects to plain serializable data
+        const plainData = {
+          id: String(updatedProject.id),
+          name: updatedProject.name,
+          diagramData: {
+            diagrams: updatedProject.diagramData.diagrams.map(d => ({
+              id: String(d.id),
+              name: d.name || '',
+              entities: (d.entities || []).map(e => ({
+                id: String(e.id),
+                name: e.name || '',
+                x: Number(e.x) || 0,
+                y: Number(e.y) || 0,
+                attributes: e.attributes || [],
+                primaryKeys: e.primaryKeys || [],
+                type: 'entity'
+              })),
+              relationships: (d.relationships || []).map(r => ({
+                id: String(r.id),
+                name: r.name || '',
+                x: Number(r.x) || 0,
+                y: Number(r.y) || 0,
+                connectedEntities: r.connectedEntities || [],
+                type: r.type || 'one-to-many',
+                shape: 'relationship'
+              })),
+              attributes: (d.attributes || []).map(a => ({
+                id: String(a.id),
+                name: a.name || '',
+                x: Number(a.x) || 0,
+                y: Number(a.y) || 0,
+                type: 'attribute',
+                isPrimaryKey: false,
+                isNullable: true,
+                dataType: 'VARCHAR'
+              }))
+            }))
+          }
+        }
+
+        // Then verify it can be serialized
+        sanitizedProject = JSON.parse(JSON.stringify(plainData))
+        console.log('Project data sanitized successfully')
+
+        const savedProject = await window.electron.ipcRenderer.invoke(
+          'save-project',
+          sanitizedProject
+        )
+
+        if (savedProject) {
+          console.log(
+            `Diagram ${selectedDiagramId} saved to project ${selectedProjectId} successfully`
+          )
+          // แสดงข้อความสำเร็จ
+          // สามารถเพิ่ม toast notification ได้ที่นี่
+        }
+      } catch (err) {
+        console.error('Failed to save project:', err)
+        throw new Error('Failed to save project')
+      }
+    } catch (error) {
+      console.error('Failed to save diagram:', error)
+      // แสดงข้อความ error
+    }
+  }
+
+  // ลบฟังก์ชัน createNewProject เพราะไม่ใช้ในการแก้ไข diagram
 
   // ===== Effects =====
 
@@ -302,6 +540,7 @@ export default function DiagramEditor({
     document.addEventListener('mousemove', handleMouseMove)
     document.addEventListener('mouseup', handleMouseUp)
   }
+
   const handleComponentUpdate = (updatedComponent: DiagramComponent): void => {
     setSelectedComponent(updatedComponent)
     updateShape(updatedComponent)
@@ -322,6 +561,11 @@ export default function DiagramEditor({
     }
   }
 
+  // ===== Expose methods to parent component =====
+  useImperativeHandle(ref, () => ({
+    saveProject
+  }))
+
   // ===== Validation =====
   const validateDiagram = (): boolean => {
     if (shapes.length === 0) {
@@ -329,7 +573,9 @@ export default function DiagramEditor({
       return false
     }
     return true
-  } // ===== Render =====
+  }
+
+  // ===== Render =====
   return (
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar สำหรับ shapes และ diagram controls */}
@@ -342,7 +588,7 @@ export default function DiagramEditor({
         onShapeDrag={handleShapeDrag}
         onSave={() => {
           if (validateDiagram()) {
-            saveToJSON()
+            saveProject() // บันทึก diagram ใน project ที่เลือกไว้
           }
         }}
         onLoad={loadFromJSON}
@@ -353,7 +599,7 @@ export default function DiagramEditor({
         }}
         onSaveProject={() => {
           if (validateDiagram()) {
-            saveProject()
+            saveProject() // บันทึก diagram ใน project ที่เลือกไว้
           }
         }}
       />
@@ -367,6 +613,9 @@ export default function DiagramEditor({
           <div className="bg-opacity-80 absolute top-4 right-4 rounded bg-white px-3 py-2 text-sm text-gray-600">
             Scale: {Math.round(scale * 100)}% | Shapes: {shapes.length} | Connections:{' '}
             {connections.length}
+            <div className="mt-1 text-xs">
+              Project: {selectedProjectId} | Diagram: {selectedDiagramId}
+            </div>
           </div>
         </div>
       </div>
@@ -378,4 +627,4 @@ export default function DiagramEditor({
       />
     </div>
   )
-}
+})

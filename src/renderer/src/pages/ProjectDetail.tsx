@@ -60,6 +60,7 @@ function ProjectDetail(): React.JSX.Element {
           diagram={selectedDiagram}
           connections={connections}
           selectedDiagramId={selectedDiagramId}
+          selectedProjectId={project.id}
         />
       </div>
     </div>
