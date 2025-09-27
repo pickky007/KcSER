@@ -8,14 +8,14 @@ interface SidebarProps {
   selectedId: string
   onSelect: (id: string) => void
   onAddDiagram: (name: string) => void
-  projectName?: string
+  project_name?: string
 }
 
 export function Sidebar({
   diagrams,
   selectedId,
   onSelect,
-  projectName,
+  project_name,
   onAddDiagram
 }: SidebarProps): React.JSX.Element {
   const [open, setOpen] = useState(true)
@@ -46,7 +46,7 @@ export function Sidebar({
             >
               <IoMdArrowRoundBack />
             </button>
-            <h2 className="mb-4 text-lg font-bold">{projectName || 'Project'}</h2>
+            <h2 className="mb-4 text-lg font-bold">{project_name || 'Project'}</h2>
           </div>
           <div className="space-y-1">
             {diagrams.map((d) => (

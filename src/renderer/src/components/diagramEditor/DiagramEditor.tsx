@@ -211,24 +211,6 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
         return
       }
 
-      // console.log(selectedProjectId) pass
-
-      // โหลด project ปัจจุบัน
-      // Define Project interface
-      interface Project {
-        id: string | number
-        name: string
-        diagramData?: {
-          diagrams: Diagram[]
-        }
-      }
-
-      // Define ElectronAPI interface
-      interface ElectronAPI {
-        loadProjects: () => Promise<Project[]>
-        saveProject: (project: Project) => Promise<Project>
-      }
-
       console.log('Loading projects...')
       let existingProjects: Project[]
       try {
@@ -243,31 +225,42 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
         throw new Error('Failed to load projects')
       }
 
-      // Try to match project by both string and number ID
+      // แปลง selectedProjectId เป็น number ถ้าเป็น string
       const projectIdToMatch =
         typeof selectedProjectId === 'string' ? parseInt(selectedProjectId, 10) : selectedProjectId
 
-      const existingProject = existingProjects.find(
-        (p) => p.id === selectedProjectId || p.id === projectIdToMatch
-      )
+      // ค้นหา project โดยเปรียบเทียบทั้ง string และ number
+      const existingProject = existingProjects.find((p) => {
+        const projectId = typeof p.id === 'string' ? parseInt(p.id, 10) : p.id
+        return projectId === projectIdToMatch
+      })
 
       if (!existingProject) {
+        console.error(
+          'Available projects:',
+          existingProjects.map((p) => ({ id: p.id, name: p.name }))
+        )
         throw new Error(`Selected project not found: ${selectedProjectId}`)
       }
+
+      console.log('Found existing project:', {
+        id: existingProject.id,
+        project_name: existingProject.project_name || existingProject.name
+      })
 
       // แปลง shapes เป็น diagram data
       const { entities, relationships, attributes } = convertShapesToDiagramData()
 
-      console.log(entities)
-      console.log(relationships)
-      console.log(attributes)
+      console.log('Converted data:', { entities, relationships, attributes })
+
       // สร้าง diagram object ที่อัพเดทแล้ว
       const updatedDiagram: Diagram = {
         id: selectedDiagramId,
         name: diagrams.find((d) => d.id === selectedDiagramId)?.name || 'Main Diagram',
         entities,
         relationships,
-        attributes
+        attributes,
+        connections
       }
 
       // อัพเดท diagram ใน project (รักษา diagrams อื่นไว้)
@@ -281,64 +274,53 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
         updatedDiagrams.push(updatedDiagram)
       }
 
-      // อัพเดท project
-      const updatedProject = {
-        ...existingProject,
+      // **สำคัญ: รักษาโครงสร้างเดิมของ project**
+      // Create a plain serializable object without methods or circular references
+      // Create a minimal data structure with only necessary fields
+      const minimalProject = {
+        id: String(existingProject.id),
+        project_name: existingProject.project_name || existingProject.name || 'Untitled Project',
         diagramData: {
-          diagrams: updatedDiagrams
-        }
-      }
-
-      // Sanitize and serialize project data before sending through IPC
-      let sanitizedProject
-      try {
-        // First try to convert all objects to plain serializable data
-        const plainData = {
-          id: String(updatedProject.id),
-          name: updatedProject.name,
-          diagramData: {
-            diagrams: updatedProject.diagramData.diagrams.map(d => ({
-              id: String(d.id),
-              name: d.name || '',
-              entities: (d.entities || []).map(e => ({
+          diagrams: [
+            {
+              id: String(selectedDiagramId),
+              name: 'Main Diagram',
+              entities: entities.map((e) => ({
                 id: String(e.id),
                 name: e.name || '',
-                x: Number(e.x) || 0,
-                y: Number(e.y) || 0,
-                attributes: e.attributes || [],
-                primaryKeys: e.primaryKeys || [],
-                type: 'entity'
+                x: e.x || 0,
+                y: e.y || 0
               })),
-              relationships: (d.relationships || []).map(r => ({
+              relationships: relationships.map((r) => ({
                 id: String(r.id),
                 name: r.name || '',
-                x: Number(r.x) || 0,
-                y: Number(r.y) || 0,
-                connectedEntities: r.connectedEntities || [],
-                type: r.type || 'one-to-many',
-                shape: 'relationship'
+                x: r.x || 0,
+                y: r.y || 0
               })),
-              attributes: (d.attributes || []).map(a => ({
+              attributes: attributes.map((a) => ({
                 id: String(a.id),
                 name: a.name || '',
-                x: Number(a.x) || 0,
-                y: Number(a.y) || 0,
-                type: 'attribute',
-                isPrimaryKey: false,
-                isNullable: true,
-                dataType: 'VARCHAR'
+                x: a.x || 0,
+                y: a.y || 0
               }))
-            }))
-          }
-        }
+            }
+          ]
+        },
+        updatedAt: new Date().toISOString()
+      }
 
-        // Then verify it can be serialized
-        sanitizedProject = JSON.parse(JSON.stringify(plainData))
-        console.log('Project data sanitized successfully')
+      console.log('Minimal project data:', {
+        id: minimalProject.id,
+        project_name: minimalProject.project_name,
+        diagramCount: minimalProject.diagramData.diagrams.length
+      })
 
+      try {
+        // Send a stringified version through IPC to ensure it's serializable
+        const stringified = JSON.stringify(minimalProject)
         const savedProject = await window.electron.ipcRenderer.invoke(
           'save-project',
-          sanitizedProject
+          JSON.parse(stringified)
         )
 
         if (savedProject) {
@@ -347,14 +329,18 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
           )
           // แสดงข้อความสำเร็จ
           // สามารถเพิ่ม toast notification ได้ที่นี่
+        } else {
+          throw new Error('Save operation returned null/undefined')
         }
-      } catch (err) {
-        console.error('Failed to save project:', err)
-        throw new Error('Failed to save project')
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error during save'
+        console.error('IPC save error:', message)
+        throw new Error(`Failed to save project via IPC: ${message}`)
       }
     } catch (error) {
       console.error('Failed to save diagram:', error)
-      // แสดงข้อความ error
+      // แสดงข้อความ error ให้ผู้ใช้
+      throw error
     }
   }
 
