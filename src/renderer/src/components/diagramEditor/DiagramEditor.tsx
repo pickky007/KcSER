@@ -3,7 +3,7 @@ import {
   useEffect,
   useRef,
   useCallback,
-  JSX,
+  type ForwardRefRenderFunction,
   forwardRef,
   useImperativeHandle
 } from 'react'
@@ -54,15 +54,16 @@ interface DiagramEditorProps {
  * - บันทึกและโหลด diagram
  * - แปลงเป็น SQL script
  */
-export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function DiagramEditor(
-  {
+function DiagramEditor(
+  props: DiagramEditorProps,
+  ref: React.Ref<DiagramEditorRef>
+): React.ReactElement {
+  const {
     diagram,
     connections: initialConnections,
     selectedProjectId,
     selectedDiagramId: initialSelectedDiagramId
-  },
-  ref
-): JSX.Element {
+  } = props
   // ===== State Management =====
   const [selectedComponent, setSelectedComponent] = useState<DiagramComponent | null>(null)
   const [diagrams, setDiagrams] = useState<Diagram[]>([])
@@ -256,7 +257,7 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
       // สร้าง diagram object ที่อัพเดทแล้ว
       const updatedDiagram: Diagram = {
         id: selectedDiagramId,
-        name: diagrams.find((d) => d.id === selectedDiagramId)?.name || 'Main Diagram',
+        name: diagrams.find((d) => d.id === selectedDiagramId)?.name || 'Unnamed Diagram',
         entities,
         relationships,
         attributes,
@@ -274,50 +275,56 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
         updatedDiagrams.push(updatedDiagram)
       }
 
-      // **สำคัญ: รักษาโครงสร้างเดิมของ project**
+      // **สำคัญ: รักษาโครงสร้างเดิมของ project และ diagrams ที่มีอยู่**
       // Create a plain serializable object without methods or circular references
       // Create a minimal data structure with only necessary fields
-      const minimalProject = {
+      // Prepare serializable project data
+      const projectData = {
         id: String(existingProject.id),
         project_name: existingProject.project_name || existingProject.name || 'Untitled Project',
         diagramData: {
-          diagrams: [
-            {
-              id: String(selectedDiagramId),
-              name: 'Main Diagram',
-              entities: entities.map((e) => ({
-                id: String(e.id),
-                name: e.name || '',
-                x: e.x || 0,
-                y: e.y || 0
-              })),
-              relationships: relationships.map((r) => ({
-                id: String(r.id),
-                name: r.name || '',
-                x: r.x || 0,
-                y: r.y || 0
-              })),
-              attributes: attributes.map((a) => ({
-                id: String(a.id),
-                name: a.name || '',
-                x: a.x || 0,
-                y: a.y || 0
-              }))
+          diagrams: existingDiagrams.map((diagram) => {
+            // Only update the selected diagram
+            if (diagram.id === selectedDiagramId) {
+              return {
+                id: String(selectedDiagramId),
+                name: diagram.name || 'Unnamed Diagram',
+                entities: entities.map((e) => ({
+                  id: String(e.id),
+                  name: e.name || '',
+                  x: e.x || 0,
+                  y: e.y || 0
+                })),
+                relationships: relationships.map((r) => ({
+                  id: String(r.id),
+                  name: r.name || '',
+                  x: r.x || 0,
+                  y: r.y || 0
+                })),
+                attributes: attributes.map((a) => ({
+                  id: String(a.id),
+                  name: a.name || '',
+                  x: a.x || 0,
+                  y: a.y || 0
+                }))
+              }
             }
-          ]
+            // Keep other diagrams unchanged
+            return diagram
+          })
         },
         updatedAt: new Date().toISOString()
       }
 
-      console.log('Minimal project data:', {
-        id: minimalProject.id,
-        project_name: minimalProject.project_name,
-        diagramCount: minimalProject.diagramData.diagrams.length
+      console.log('Project data to save:', {
+        id: projectData.id,
+        project_name: projectData.project_name,
+        diagramCount: projectData.diagramData.diagrams.length
       })
 
       try {
         // Send a stringified version through IPC to ensure it's serializable
-        const stringified = JSON.stringify(minimalProject)
+        const stringified = JSON.stringify(projectData)
         const savedProject = await window.electron.ipcRenderer.invoke(
           'save-project',
           JSON.parse(stringified)
@@ -613,4 +620,7 @@ export default forwardRef<DiagramEditorRef, DiagramEditorProps>(function Diagram
       />
     </div>
   )
-})
+}
+
+const WrappedDiagramEditor = forwardRef<DiagramEditorRef, DiagramEditorProps>(DiagramEditor)
+export default WrappedDiagramEditor
