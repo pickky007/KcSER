@@ -1,0 +1,69 @@
+{
+  "diagrams": [
+    {
+      "id": "1",
+      "name": "Main Diagram",
+      "entities": [
+        {
+          "id": "entity-1",
+          "name": "Student",
+          "x": 300,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "type": "entity",
+          "shape": "rectangle",
+          "attributes": [],
+          "primaryKeys": []
+        },
+        {
+          "id": "entity-2",
+          "name": "Course",
+          "x": 600,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "type": "entity",
+          "shape": "rectangle",
+          "attributes": [],
+          "primaryKeys": []
+        }
+      ],
+      "relationships": [
+        {
+          "id": "rel-1",
+          "name": "Enrolls",
+          "x": 450,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "type": "relationship",
+          "shape": "diamond",
+          "connectedEntities": [],
+          "cardinality": "M:N"
+        }
+      ],
+      "attributes": [
+        {
+          "id": "attr-1",
+          "name": "student_id",
+          "x": 200,
+          "y": 150,
+          "width": 0,
+          "height": 0,
+          "type": "attribute",
+          "shape": "oval",
+          "dataType": "INT",
+          "isPrimaryKey": true,
+          "isMultiValue": false,
+          "isDerived": false,
+          "isUnique": false,
+          "isForeignKey": false,
+          "isNullable": true,
+          "autoIncrement": false
+        }
+      ],
+      "connections": []
+    }
+  ]
+}

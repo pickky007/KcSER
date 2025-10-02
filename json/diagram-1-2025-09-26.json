@@ -1,0 +1,92 @@
+{
+  "diagrams": [
+    {
+      "id": "1",
+      "name": "Main Diagram",
+      "entities": [
+        {
+          "id": "entity-1",
+          "name": "Student",
+          "x": 300,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "type": "entity",
+          "shape": "rectangle",
+          "attributes": [],
+          "primaryKeys": []
+        },
+        {
+          "id": "entity-2",
+          "name": "Course",
+          "x": 600,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "type": "entity",
+          "shape": "rectangle",
+          "attributes": [],
+          "primaryKeys": []
+        }
+      ],
+      "relationships": [
+        {
+          "id": "rel-1",
+          "name": "Enrolls",
+          "x": 335,
+          "y": 508,
+          "width": 0,
+          "height": 0,
+          "type": "relationship",
+          "shape": "diamond",
+          "connectedEntities": [],
+          "cardinality": "M:N"
+        }
+      ],
+      "attributes": [
+        {
+          "id": "attr-1",
+          "name": "student_id",
+          "x": 200,
+          "y": 150,
+          "width": 0,
+          "height": 0,
+          "type": "attribute",
+          "shape": "oval",
+          "dataType": "INT",
+          "isPrimaryKey": true,
+          "isMultiValue": false,
+          "isDerived": false,
+          "isUnique": false,
+          "isForeignKey": false,
+          "isNullable": true,
+          "autoIncrement": false
+        }
+      ],
+      "connections": [
+        {
+          "id": "connection-1758875297190-0.7455387699715139",
+          "startObjectId": "rel-1",
+          "endObjectId": "entity-1",
+          "startAnchor": {
+            "name": "top",
+            "x": 405,
+            "y": 507
+          },
+          "endAnchor": {
+            "name": "bottom",
+            "x": 360,
+            "y": 271
+          },
+          "points": [
+            405,
+            507,
+            360,
+            271
+          ],
+          "stroke": "black"
+        }
+      ]
+    }
+  ]
+}
